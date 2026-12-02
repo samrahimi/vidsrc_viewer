@@ -17,3 +17,5 @@ version.json
 
 resolver/
 vlix_website/web/*
+.wrangler/
+.dev.vars*

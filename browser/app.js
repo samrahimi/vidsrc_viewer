@@ -76,24 +76,8 @@ const GENRE_SORTS = {
     }
 };
 
-// Important: Jquery must be loaded and available to call
-$(document).ready(function () {
-    initApp();
+document.addEventListener('DOMContentLoaded', initApp);
 
-    const memories = getLongTermMemories(false, "string")
-
-    const explanation = "The following is a list of key events and interactions for the current user, and represents in-app actions (media views, ratings given, bookmarks applied, as well as previous conversations with the AI chat agent). Please consider this context when making recommendations and you may refer to it in conversation as needed. As you get to know the user, this context will grow and evolve. Finally, if the user complains about being tracked, reassure that that all data is saved locally on their device, not some server."
-    const userContext = `${explanation}\n\n${memories}`
-
-    setTimeout(() => {
-        injectContext({ type: "setUserContext", payload: userContext }, "#chat-iframe")
-    }, 2500)
-
-    setTimeout(() => {
-        injectContext({ type: "setApplicationContext", payload: "Home Screen (Browse Content)" }, "#chat-iframe")
-    }, 3000)
-
-});
 async function initApp() {
     await window.loadConfig();
 
@@ -121,8 +105,8 @@ async function initApp() {
     // Check Onboarding
     const onboardingCompleted = localStorage.getItem('onboarding_completed');
     if (window.AppConfig.onboardingEnabled && !onboardingCompleted) {
+        document.getElementById('onboarding-iframe').src = 'onboarding.html';
         document.getElementById('onboarding-container').classList.remove('hidden');
-        document.getElementById('chat-fab').classList.add('hidden'); // Hide chat during onboarding
     } else {
         // Normal flow
         renderRoute();
@@ -293,7 +277,6 @@ function setupEventListeners() {
     window.addEventListener('message', (event) => {
         if (event.data.type === 'closeOnboarding') {
             document.getElementById('onboarding-container').classList.add('hidden');
-            document.getElementById('chat-fab').classList.remove('hidden'); // Show chat after onboarding
             renderRoute();
         }
     });

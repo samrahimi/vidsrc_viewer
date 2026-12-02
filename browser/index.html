@@ -9,6 +9,8 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="guide/panel.css">
+    <script type="module" src="guide/panel.js"></script>
     <link rel="manifest" href="manifest.json">
 </head>
 
@@ -119,60 +121,19 @@
             <div id="modal-body"></div>
         </div>
     </div>
-    <!-- jQuery: must go before app.js  -->
-    <script src="https://code.jquery.com/jquery-3.7.1.js"
-        integrity="sha256-eKhayi8LEQwp4NKxN+CfCh+3qOVUtJn3QNZ0TciWLP4=" crossorigin="anonymous"></script>
-    <script src="longTermMemory.js"></script>
-
-    <!-- app.js - entry point is initApp on document ready-->
     <script src="config.js"></script>
     <script src="episodes.js"></script>
     <script src="app.js"></script>
 
 
-    <script>
-        $(document).ready(function () {
-            console.log("Document is ready!");
-        });
-    </script>
     <!-- Onboarding Integration -->
     <div id="onboarding-container" class="hidden"
         style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 2000; background: #141414;">
-        <iframe id="onboarding-iframe" src="onboarding.html" style="width: 100%; height: 100%; border: none;"></iframe>
+        <iframe id="onboarding-iframe" style="width: 100%; height: 100%; border: none;"></iframe>
     </div>
 
-    <!-- Chatbot Integration -->
-    <div id="chat-iframe-container" class="hidden">
-        <iframe id="chat-iframe" data-src="chat.html"></iframe>
-    </div>
-    <button id="chat-fab" aria-label="Open Chat" style="display: none;">
-        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"
-            stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
-        </svg>
-    </button>
-
     <script>
-        const chatFab = document.getElementById('chat-fab');
-        const chatContainer = document.getElementById('chat-iframe-container');
-
-        chatFab.addEventListener('click', () => {
-            const isHidden = chatContainer.classList.contains('hidden');
-            if (isHidden) {
-                chatContainer.classList.remove('hidden');
-                chatFab.classList.add('active');
-                // Change icon to X
-                chatFab.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
-            } else {
-                chatContainer.classList.add('hidden');
-                chatFab.classList.remove('active');
-                // Change icon back to chat
-                chatFab.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>';
-            }
-        });
-    </script>
-    <script>
-        if ('serviceWorker' in navigator) {
+        if ('serviceWorker' in navigator && !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) {
             window.addEventListener('load', () => {
                 navigator.serviceWorker.register('./service-worker.js')
                     .then(registration => {

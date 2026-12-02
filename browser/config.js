@@ -1,7 +1,7 @@
 window.AppConfig = {};
 
 // All config comes from settings.json.
-// AI chat and onboarding are turned off there for now so the site can be hosted as a static site.
+// The legacy iframe flags still apply to older standalone pages.
 window.loadConfig = async function () {
     try {
         const response = await fetch('settings.json');

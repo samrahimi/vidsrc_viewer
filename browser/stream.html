@@ -11,9 +11,8 @@
     <link rel="stylesheet" href="style.css">
     <script src="config.js"></script>
     <script src="episodes.js"></script>
-    <script src="https://code.jquery.com/jquery-3.7.1.js"
-        integrity="sha256-eKhayi8LEQwp4NKxN+CfCh+3qOVUtJn3QNZ0TciWLP4=" crossorigin="anonymous"></script>
-    <script src="longTermMemory.js"></script>
+    <link rel="stylesheet" href="guide/panel.css">
+    <script type="module" src="guide/panel.js"></script>
 
     <style>
         body {
@@ -163,56 +162,6 @@
             color: #ddd;
         }
 
-        /* --- Floating Elements --- */
-        .floating-chat-toggle {
-            position: fixed;
-            bottom: 30px;
-            right: 30px;
-            width: 50px;
-            height: 50px;
-            background: #6200ea;
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            box-shadow: 0 4px 15px rgba(98, 0, 234, 0.4);
-            z-index: 100;
-            transition: transform 0.2s ease;
-            border: none;
-            color: white;
-        }
-
-        .floating-chat-toggle:hover {
-            transform: scale(1.1);
-        }
-
-        #chat-container {
-            position: fixed;
-            bottom: 90px;
-            right: 30px;
-            width: 350px;
-            height: 500px;
-            background: rgba(20, 20, 20, 0.95);
-            backdrop-filter: blur(10px);
-            border-radius: 12px;
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            z-index: 99;
-            overflow: hidden;
-            display: none;
-            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
-        }
-
-        #chat-container.visible {
-            display: block;
-        }
-
-        #chat-iframe {
-            width: 100%;
-            height: 100%;
-            border: none;
-        }
-
         /* --- Responsive: Mobile Portrait --- */
         @media (max-width: 768px) and (orientation: portrait) {
             .header-nav {
@@ -256,9 +205,7 @@
             }
 
             .header-nav,
-            .info-section,
-            .floating-chat-toggle,
-            #chat-container {
+            .info-section {
                 display: none !important;
             }
 
@@ -379,18 +326,6 @@
         </div>
     </div>
 
-    <!-- Floating Chat -->
-    <button id="chat-toggle-btn" class="floating-chat-toggle" aria-label="Chat" style="display: none;">
-        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"
-            stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
-        </svg>
-    </button>
-
-    <div id="chat-container">
-        <iframe id="chat-iframe" data-src="chat.html"></iframe>
-    </div>
-
     <script>
 
         // Query String Parameters, compatible with old watch page
@@ -411,8 +346,6 @@
         const bookmarkBtn = document.getElementById('bookmark-btn');
         const likeBtn = document.getElementById('like-btn');
         const dislikeBtn = document.getElementById('dislike-btn');
-        const chatToggleBtn = document.getElementById('chat-toggle-btn');
-        const chatContainer = document.getElementById('chat-container');
 
         // UI Elements
         const titleEl = document.getElementById('media-title');
@@ -498,20 +431,6 @@
                 // Storage & Memory
                 localStorage.setItem('vidsrc_now_watching', JSON.stringify(nowWatching));
                 saveToHistory(nowWatching, data);
-                addLongTermMemory(`User started watching ${nowWatching.title} (${nowWatching.year}) - ${nowWatching.type}. Synopsis: ${nowWatching.description}`);
-
-                // Chat Context
-                const memories = getLongTermMemories(false, "string");
-                const explanation = "The following is a list of key events and interactions for the current user...";
-                const userContext = `${explanation}\n\n${memories}`;
-
-                setTimeout(() => {
-                    injectContext({ type: "setUserContext", payload: userContext }, "#chat-iframe");
-                }, 2500);
-
-                setTimeout(() => {
-                    injectContext({ type: "setApplicationContext", payload: `Currently Watching: User started watching ${nowWatching.title} (${nowWatching.year}) - ${nowWatching.type}` }, "#chat-iframe");
-                }, 3000);
 
                 // Metrics
                 recordMetric('view', nowWatching);
@@ -537,16 +456,6 @@
                 window.history.go(-1 - Math.max(0, window.history.length - historyLengthAtLoad));
             } else {
                 window.location.href = 'index.html';
-            }
-        });
-
-        chatToggleBtn.addEventListener('click', () => {
-            chatContainer.classList.toggle('visible');
-            const isVisible = chatContainer.classList.contains('visible');
-            if (isVisible) {
-                chatToggleBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
-            } else {
-                chatToggleBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>';
             }
         });
 
