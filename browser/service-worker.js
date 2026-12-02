@@ -1,9 +1,11 @@
-const CACHE_NAME = 'vlix-cache-v9';
+const CACHE_NAME = 'vlix-cache-v10';
 const urlsToCache = [
     './',
     './index.html',
     './style.css',
     './app.js',
+    './bookmarks.js',
+    './icons/bookmark.svg',
     './config.js',
     './guide/panel.css',
     './guide/panel.js',

@@ -197,7 +197,19 @@ function welcome() {
     return wrap;
 }
 
+function syncGuideBookmark(button, list) {
+    const saved = list.some(item => VlixBookmarks.matches(item, button.dataset.id, button.dataset.type));
+    button.setAttribute('aria-pressed', String(saved));
+    button.title = (saved ? 'Remove ' : 'Save ') + button.dataset.title + (saved ? ' from My List' : ' to My List');
+    button.setAttribute('aria-label', button.title);
+}
+window.addEventListener('vlix-bookmarks-changed', () => {
+    const list = VlixBookmarks.all();
+    panel.querySelectorAll('.guide-bookmark').forEach(button => syncGuideBookmark(button, list));
+});
+
 function card(pick) {
+    const tile = node('div', 'guide-result');
     const link = node('a', 'guide-card');
     link.href = 'stream.html?' + new URLSearchParams({type: pick.type, tmdbId: String(pick.id)});
     link.setAttribute('aria-label', 'Watch ' + pick.title + ' (' + pick.year + ')');
@@ -211,8 +223,19 @@ function card(pick) {
     content.append(node('span', 'guide-meta', [pick.type === 'tv' ? 'TV show' : 'Movie', pick.year].filter(Boolean).join(' · ')),
         node('strong', '', pick.title), node('span', 'guide-reason', pick.reason));
     const play = node('span', 'guide-play'); play.innerHTML = icon('play');
-    link.append(poster, content, play);
-    return link;
+    poster.append(play);
+    link.append(poster, content);
+    const bookmark = node('button', 'guide-bookmark');
+    bookmark.type = 'button';
+    Object.assign(bookmark.dataset, {id: pick.id, type: pick.type, title: pick.title});
+    bookmark.innerHTML = '<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><use href="icons/bookmark.svg#bookmark"></use></svg>';
+    bookmark.onclick = () => VlixBookmarks.toggle({
+        id: pick.id, title: pick.title, year: pick.year, poster_path: pick.poster,
+        vote_average: pick.vote_average, genre_ids: pick.genre_ids
+    }, pick.type);
+    syncGuideBookmark(bookmark, VlixBookmarks.all());
+    tile.append(link, bookmark);
+    return tile;
 }
 
 function renderTurn(turn, last) {

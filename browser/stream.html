@@ -9,6 +9,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
+    <script src="bookmarks.js"></script>
     <script src="config.js"></script>
     <script src="episodes.js"></script>
     <link rel="stylesheet" href="guide/panel.css">
@@ -306,7 +307,7 @@
                     <button id="bookmark-btn" class="btn-action">
                         <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none"
                             stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2-2z"></path>
+                            <use href="icons/bookmark.svg#bookmark"></use>
                         </svg>
                         Save
                     </button>
@@ -359,7 +360,7 @@
         let nowWatching = null;
         let engagementTimer = null;
         let loveTimer = null;
-        let favorites = JSON.parse(localStorage.getItem('vidsrc_favorites')) || [];
+        window.addEventListener('vlix-bookmarks-changed', updateBookmarkUI);
 
         // --- Initialization ---
         (async () => {
@@ -589,35 +590,17 @@
 
         function toggleBookmark() {
             if (!nowWatching) return;
-            const index = favorites.findIndex(f => f.id == tmdbId);
-            if (index === -1) {
-                favorites.push({
-                    id: tmdbId,
-                    type,
-                    media_type: type,
-                    title: nowWatching.title,
-                    poster_path: nowWatching.poster_path,
-                    year: nowWatching.year,
-                    rating: nowWatching.rating,
-                    genres: nowWatching.genres,
-                    timestamp: Date.now()
-                });
-            } else {
-                favorites.splice(index, 1);
-            }
-            localStorage.setItem('vidsrc_favorites', JSON.stringify(favorites));
-            updateBookmarkUI();
+            VlixBookmarks.toggle({
+                id: tmdbId, title: nowWatching.title, poster_path: nowWatching.poster_path,
+                year: nowWatching.year, rating: nowWatching.rating, genres: nowWatching.genres
+            }, type);
         }
 
         function updateBookmarkUI() {
-            const isFav = favorites.some(f => f.id == tmdbId);
-            if (isFav) {
-                bookmarkBtn.classList.add('active');
-                bookmarkBtn.querySelector('svg').setAttribute('fill', 'currentColor');
-            } else {
-                bookmarkBtn.classList.remove('active');
-                bookmarkBtn.querySelector('svg').setAttribute('fill', 'none');
-            }
+            const saved = VlixBookmarks.all().some(item => VlixBookmarks.matches(item, tmdbId, type));
+            bookmarkBtn.classList.toggle('active', saved);
+            bookmarkBtn.setAttribute('aria-pressed', String(saved));
+            bookmarkBtn.querySelector('svg').setAttribute('fill', saved ? 'currentColor' : 'none');
         }
 
         // Cleanup

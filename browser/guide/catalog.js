@@ -53,7 +53,8 @@ async function resolvePick(pick, config) {
     if (!item || !Number.isSafeInteger(item.id)) return null;
     return {
         id: item.id, type: pick.type, title: item.title || item.name, year: yearOf(item),
-        poster: item.poster_path, reason: typeof pick.reason === 'string' ? pick.reason : ''
+        poster: item.poster_path, vote_average: item.vote_average, genre_ids: item.genre_ids,
+        reason: typeof pick.reason === 'string' ? pick.reason : ''
     };
 }
 

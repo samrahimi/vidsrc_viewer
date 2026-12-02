@@ -110,15 +110,20 @@
 .guide-answer, .guide-error, .guide-thinking { margin: 0; color: #ebe5eb; font-size: 15px; line-height: 1.55; white-space: pre-wrap; }
 .guide-thinking { color: var(--guide-muted); }
 .guide-retry { align-self: flex-start; border: 1px solid #6a5476; border-radius: 8px; padding: 6px 12px; background: #2c2233; color: var(--guide-lilac); }
-.guide-card { display: grid; grid-template-columns: 60px minmax(0, 1fr) 22px; align-items: center; gap: 11px; padding: 8px; border: 1px solid #3d3541; border-radius: 13px; background: #211e24; text-decoration: none; color: inherit; }
-.guide-card:hover { border-color: #8b6c9b; background: #2b242f; }
+.guide-result { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; border: 1px solid #3d3541; border-radius: 13px; background: #211e24; }
+.guide-result:hover, .guide-result:focus-within { border-color: #8b6c9b; background: #2b242f; }
+.guide-card { display: grid; grid-template-columns: 60px minmax(0, 1fr); align-items: center; gap: 11px; align-self: stretch; padding: 8px; border-radius: 12px; text-decoration: none; color: inherit; }
+.guide-bookmark { display: grid; place-items: center; width: 44px; height: 44px; margin: 2px 2px 0 0; background: transparent; border: 0; border-radius: 10px; color: #baadbf; }
+.guide-bookmark:hover, .guide-bookmark[aria-pressed="true"] { color: var(--guide-lilac); }
+.guide-bookmark:hover { background: #39313e; }
+.guide-bookmark[aria-pressed="true"] svg { fill: currentColor; }
 .guide-poster { position: relative; display: grid; place-items: center; overflow: hidden; width: 60px; aspect-ratio: 2/3; background: #39313e; border-radius: 7px; color: #bd9fc7; }
 .guide-poster img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .guide-card-copy { display: grid; gap: 3px; }
 .guide-meta { font-size: 11px; color: #c8b2d1; font-weight: 500; }
 .guide-card strong { font-size: 16px; line-height: 1.15; letter-spacing: -.025em; }
 .guide-reason { font-size: 13px; line-height: 1.35; color: #bbb2bf; }
-.guide-play { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #3c3043; color: #ead7f0; }
+.guide-play { position: absolute; bottom: 3px; left: 3px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #3c3043; color: #ead7f0; }
 .guide-play svg { width: 12px; height: 12px; fill: currentColor; }
 @media (min-width: 901px) {
     html.guide-open body { margin-right: var(--guide-width); }

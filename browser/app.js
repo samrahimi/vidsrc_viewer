@@ -15,7 +15,7 @@ const listCountBadge = document.getElementById('list-count');
 
 // State
 let genres = { movie: {}, tv: {} };
-let favorites = JSON.parse(localStorage.getItem('vidsrc_favorites')) || [];
+let favorites = VlixBookmarks.all();
 // Named watchHistory (not history) so it doesn't shadow window.history, which the router uses
 let watchHistory = JSON.parse(localStorage.getItem('vidsrc_history')) || [];
 const detailsCache = new Map(); // "type:id" -> TMDB details, used for runtimes on hover
@@ -491,7 +491,7 @@ function buildHero({ path, type }) {
                         <div class="hero-buttons">
                             <button class="btn-primary hero-play">${ICONS.play} Play</button>
                             <button class="btn-glass hero-info">${ICONS.info} More Info</button>
-                            <button class="btn-glass btn-round hero-fav" data-fav-key="${itemType}:${item.id}" aria-label="Add to My List">${favIcon(item.id, itemType)}</button>
+                            <button class="btn-glass btn-round hero-fav" data-fav-key="${itemType}:${item.id}" aria-label="${isFavorite(item.id, itemType) ? 'Remove from My List' : 'Add to My List'}">${favIcon(item.id, itemType)}</button>
                         </div>
                     </div>
                 `;
@@ -637,7 +637,7 @@ function skeletons(n) {
 const ICONS = {
     play: '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg>',
     info: '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>',
-    bookmark: (filled) => `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="${filled ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path></svg>`,
+    bookmark: (filled) => `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="${filled ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="icons/bookmark.svg#bookmark"></use></svg>`,
     film: '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"></polygon><rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect></svg>'
 };
 
@@ -718,7 +718,7 @@ function createCard(item, { type, mixed = false, rank = null } = {}) {
         <div class="card-overlay">
             <div class="card-buttons">
                 <button class="card-btn card-play" aria-label="Play ${esc(title)}">${ICONS.play}</button>
-                <button class="card-btn card-fav" data-fav-key="${key}" aria-label="Add to My List">${favIcon(id, itemType)}</button>
+                <button class="card-btn card-fav" data-fav-key="${key}" aria-label="${isFavorite(id, itemType) ? 'Remove from My List' : 'Add to My List'}">${favIcon(id, itemType)}</button>
             </div>
             <h3 class="card-title">${esc(title)}</h3>
             <div class="card-meta">
@@ -1180,51 +1180,39 @@ window.playContent = function (tmdbId, type, season, episode) {
 // --- Favorites Logic ---
 
 function isFavorite(id, type) {
-    return favorites.some(f => f.id == id && (!type || !(f.media_type || f.type) || (f.media_type || f.type) === type));
+    return favorites.some(item => VlixBookmarks.matches(item, id, type));
 }
 
 function toggleFavoriteItem(item, type) {
-    const id = item.id;
-    const index = favorites.findIndex(f => f.id == id && (!(f.media_type || f.type) || (f.media_type || f.type) === type));
-    if (index === -1) {
-        const data = safeExtractItemData(item, type);
-        favorites.push({
-            id,
-            type,
-            media_type: type,
-            title: data.title,
-            poster_path: item.poster_path,
-            year: data.year,
-            rating: data.rating,
-            vote_average: item.vote_average,
-            genre_ids: item.genre_ids || (item.genres || []).map(g => g.id).filter(Boolean),
-            timestamp: Date.now()
-        });
-    } else {
-        favorites.splice(index, 1);
-    }
-    localStorage.setItem('vidsrc_favorites', JSON.stringify(favorites));
-    syncFavoriteButtons(`${type}:${id}`);
-    updateListCount();
-    showToast(index === -1 ? 'Added to My List' : 'Removed from My List');
-    if (parseRoute().name === 'list') renderRoute();
+    const data = safeExtractItemData(item, type);
+    const saved = VlixBookmarks.toggle({
+        id: item.id, title: data.title, poster_path: item.poster_path, year: data.year,
+        rating: data.rating, vote_average: item.vote_average,
+        genre_ids: item.genre_ids || (item.genres || []).map(g => g.id).filter(Boolean)
+    }, type);
+    showToast(saved ? 'Added to My List' : 'Removed from My List');
 }
+
+window.addEventListener('vlix-bookmarks-changed', () => {
+    favorites = VlixBookmarks.all();
+    document.querySelectorAll('[data-fav-key]').forEach(syncFavoriteButton);
+    updateListCount();
+    if (parseRoute().name === 'list') renderRoute();
+});
 
 // Kept for existing callers that pass flat fields
 window.toggleFavorite = function (id, type, title, poster_path, year, rating) {
     toggleFavoriteItem({ id, title: decodeURIComponent(title), poster_path, release_date: year, vote_average: Number(rating) }, type);
 };
 
-function syncFavoriteButtons(key) {
-    const [type, id] = key.split(':');
+function syncFavoriteButton(btn) {
+    const [type, id] = btn.dataset.favKey.split(':');
     const active = isFavorite(id, type);
-    document.querySelectorAll(`[data-fav-key="${key}"]`).forEach(btn => {
-        btn.classList.toggle('active', active);
-        const svg = btn.querySelector('svg');
-        if (svg) svg.setAttribute('fill', active ? 'currentColor' : 'none');
-        const label = btn.querySelector('span');
-        if (label) label.textContent = active ? 'In My List' : 'My List';
-    });
+    btn.classList.toggle('active', active);
+    btn.querySelector('svg').setAttribute('fill', active ? 'currentColor' : 'none');
+    const label = btn.querySelector('span');
+    if (label) label.textContent = active ? 'In My List' : 'My List';
+    else btn.setAttribute('aria-label', active ? 'Remove from My List' : 'Add to My List');
 }
 
 function updateListCount() {
@@ -1384,9 +1372,7 @@ function confirmClearFavorites() {
 }
 
 window.performClearFavorites = function () {
-    localStorage.removeItem('vidsrc_favorites');
-    favorites = [];
-    renderFavorites();
+    VlixBookmarks.clear();
     closeModal();
 };
 
