@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vlix-cache-v10';
+const CACHE_NAME = 'vlix-cache-v11';
 const urlsToCache = [
     './',
     './index.html',
@@ -16,26 +16,27 @@ const urlsToCache = [
 ];
 
 self.addEventListener('install', event => {
-    event.waitUntil(
-        caches.open(CACHE_NAME)
-            .then(cache => {
-                return cache.addAll(urlsToCache);
-            })
-    );
+    event.waitUntil((async () => {
+        const cache = await caches.open(CACHE_NAME);
+        const assets = urlsToCache.map(path => new Request(path, {cache: 'reload'}));
+        await cache.addAll(assets);
+        await self.skipWaiting();
+    })());
 });
 
 self.addEventListener('activate', event => {
-    event.waitUntil(
-        caches.keys().then(names => Promise.all(
-            names.filter(name => name !== CACHE_NAME).map(name => caches.delete(name))
-        ))
-    );
+    event.waitUntil((async () => {
+        const names = await caches.keys();
+        const obsolete = names.filter(name => name.startsWith('vlix-cache-') && name !== CACHE_NAME);
+        await Promise.all(obsolete.map(name => caches.delete(name)));
+        await self.clients.claim();
+    })());
 });
 
 self.addEventListener('fetch', event => {
     if (event.request.method !== 'GET' || new URL(event.request.url).pathname.startsWith('/api/')) return;
     event.respondWith(
-        caches.match(event.request)
+        caches.match(event.request, {cacheName: CACHE_NAME})
             .then(response => {
                 if (response) {
                     return response;
