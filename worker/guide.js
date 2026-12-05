@@ -1,3 +1,5 @@
+import {titleQuestions} from './questions.js';
+import {publicCatalog} from './catalog.js';
 import {isCrawler, json, protectApi} from './chat-protection.js';
 
 const MODEL = '~google/gemini-hydrogen-latest';
@@ -35,7 +37,12 @@ export default {
             response.headers.set('X-Robots-Tag', 'noindex, nofollow');
             return response;
         }
-        if (url.pathname !== '/api/guide') return env.ASSETS.fetch(request);
+        if (url.pathname !== '/api/guide') {
+            if (/^\/(?:$|index\.html$|stream(?:\.html)?$|(?:movies|tv|sitemaps)\/|browse(?:\/|$)|sitemap\.xml$)/.test(url.pathname)) {
+                return publicCatalog(request, env);
+            }
+            return env.ASSETS.fetch(request);
+        }
         const denied = await protectApi(request, env, url);
         if (denied) return denied;
         if (!env.OPENROUTER_API_KEY) return json({error: 'The guide is missing its OpenRouter key.'}, 503);
@@ -46,6 +53,7 @@ export default {
         if (raw.length > limit) return json({error: 'Conversation segment is too large.'}, 413);
         let body;
         try { body = JSON.parse(raw); } catch { return json({error: 'Invalid request.'}, 400); }
+        if (body?.mode === 'questions') return titleQuestions(body, env, url.origin);
         const { mode, messages, context = '', summary = '' } = body ?? {};
         if (!['reply', 'summary'].includes(mode) || !Array.isArray(messages) || !messages.length ||
             !messages.every(m => m && ['user', 'assistant'].includes(m.role) && typeof m.content === 'string') ||

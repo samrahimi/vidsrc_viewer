@@ -10,9 +10,12 @@
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
     <script src="bookmarks.js"></script>
+    <script src="downloads.js"></script>
+    <script src="public-urls.js"></script>
     <script src="config.js"></script>
     <script src="episodes.js"></script>
     <link rel="stylesheet" href="guide/panel.css">
+    <script src="guide/title.js"></script>
     <script type="module" src="guide/panel.js"></script>
 
     <style>
@@ -252,7 +255,7 @@
                 </button>
             </div>
             <div class="nav-right">
-                <!-- Could add profile icon or search here -->
+                <a href="donate.html" class="header-btn donate-nav">Donate</a>
             </div>
         </header>
 
@@ -327,12 +330,57 @@
         </div>
     </div>
 
+    <footer class="main-footer"><a href="donate.html">Support Vlix</a></footer>
+
+    <dialog id="donation-reminder" aria-labelledby="donation-title" aria-describedby="donation-appeal">
+        <form method="dialog">
+            <button type="submit" class="reminder-close" aria-label="Close donation reminder">×</button>
+            <svg class="reminder-heart" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                <path d="M20.5 5.8a5.1 5.1 0 0 0-7.2 0L12 7.1l-1.3-1.3a5.1 5.1 0 0 0-7.2 7.2l8.5 8 8.5-8a5.1 5.1 0 0 0 0-7.2Z"/>
+            </svg>
+            <h2 id="donation-title">Enjoying Vlix?</h2>
+            <p id="donation-appeal">A crypto donation helps cover hosting and keeps Vlix running. Thanks for watching.</p>
+            <div class="reminder-actions">
+                <button type="submit" autofocus>Continue watching</button>
+                <a href="donate.html">Donate</a>
+            </div>
+        </form>
+    </dialog>
+
     <script>
 
         // Query String Parameters, compatible with old watch page
         const urlParams = new URLSearchParams(window.location.search);
-        const tmdbId = urlParams.get('tmdbId');
-        const type = urlParams.get('type');
+        const tmdbId = document.documentElement.dataset.tmdbId || urlParams.get('tmdbId') || urlParams.get('tmdb');
+        const type = document.documentElement.dataset.mediaType || urlParams.get('type');
+
+        function offerDonation() {
+            const dialog = document.getElementById('donation-reminder');
+            if (!['movie', 'tv'].includes(type) || !/^[1-9]\d*$/.test(tmdbId) || !dialog.showModal) return;
+            if (document.visibilityState !== 'visible') {
+                document.addEventListener('visibilitychange', offerDonation, {once:true});
+                return;
+            }
+            const key = 'vlix_donation_reminder';
+            const lifetime = 48 * 60 * 60;
+            const hasCookie = () => document.cookie.split(';').some(part => part.trim() === key + '=1');
+            try {
+                if (hasCookie()) return;
+                document.cookie = key + '=1; Max-Age=' + lifetime + '; Path=/; SameSite=Lax' +
+                    (location.protocol === 'https:' ? '; Secure' : '');
+                // Local-file and embedded browsers may disable cookies.
+                if (!hasCookie()) {
+                    if (Number(localStorage.getItem(key)) > Date.now()) return;
+                    localStorage.setItem(key, String(Date.now() + lifetime * 1000));
+                }
+            } catch { return; }
+            dialog.showModal();
+            dialog.addEventListener('click', event => {
+                if (event.target === dialog) dialog.close();
+            });
+            window.addEventListener('pagehide', () => dialog.close(), {once:true});
+        }
+        offerDonation();
 
         // Series: the episode to play comes from the URL, else where the user left off, else S1 E1
         let currentSeason = null;
@@ -379,6 +427,8 @@
                     player.src = path;
                 }
 
+                VlixDownloads.addLink(document.querySelector('.action-buttons'), type, tmdbId, 'btn-action');
+
                 // Fetch Metadata
                 initializeSession(tmdbId, type);
             }
@@ -395,6 +445,7 @@
                 const response = await fetch(`${window.AppConfig.tmdbBaseUrl}/${type}/${id}?api_key=${window.AppConfig.tmdbApiKey}&append_to_response=credits`);
                 const data = await response.json();
 
+                VlixGuideTitle.set(type, data);
                 const title = data.title || data.name;
                 const year = (data.release_date || data.first_air_date || '').split('-')[0];
                 const poster_path = data.poster_path;
@@ -494,7 +545,7 @@
             const params = new URLSearchParams(window.location.search);
             params.set('season', currentSeason);
             params.set('episode', currentEpisode);
-            window.history.replaceState(null, '', `?${params}`);
+            window.history.replaceState(null, '', `${location.pathname}?${params}`);
 
             Episodes.saveProgress(tmdbId, currentSeason, currentEpisode);
             updateEpisodeUI();

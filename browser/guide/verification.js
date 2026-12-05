@@ -25,13 +25,17 @@ function loadWidget() {
     return loading;
 }
 
-export async function verificationToken() {
+export async function verificationToken(signal) {
+    signal?.throwIfAborted();
     const api = await loadWidget();
+    signal?.throwIfAborted();
     const container = document.createElement('div');
     document.querySelector('.guide-verification').append(container);
-    let widget, timer;
+    let widget, timer, abort;
     try {
         return await new Promise((resolve, reject) => {
+            abort = () => reject(signal.reason);
+            signal?.addEventListener('abort', abort, {once:true});
             const failed = () => reject(Error('Chat verification expired or failed. Please try again.'));
             timer = setTimeout(failed, 110000);
             widget = api.render(container, {sitekey, action: 'vlix_guide', appearance: 'interaction-only',
@@ -39,6 +43,7 @@ export async function verificationToken() {
         });
     } finally {
         clearTimeout(timer);
+        if (abort) signal?.removeEventListener('abort', abort);
         if (widget != null) api.remove(widget);
         container.remove();
     }

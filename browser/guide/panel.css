@@ -147,3 +147,14 @@
     .guide-input-box textarea { font-size: 16px; }
     .guide-welcome h3 { font-size: 40px; }
 }
+
+.guide-about { flex: 0 1 auto; max-height: 26vh; overflow-y: auto; padding: 8px 18px 0; }
+.guide-about[hidden], .guide-panel.has-title .guide-welcome .guide-prompt { display: none; }
+.guide-about h3 { margin: 0 0 6px; color: var(--guide-muted); font-size: 12px; font-weight: 500; }
+.guide-about button {
+    display: block; max-width: 100%; margin: 4px 0; padding: 6px 11px;
+    border: 1px solid #504257; border-radius: 12px; background: #29232d;
+    color: #e7d9ef; font-size: 13px; line-height: 1.35; text-align: left;
+}
+.guide-about button:hover { border-color: #997bad; background: #352b3b; }
+.guide-about button:disabled { opacity: .65; }

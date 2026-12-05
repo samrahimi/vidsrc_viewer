@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Support Vlix</title>
+    <meta name="description" content="Help keep Vlix running with a crypto donation on an Ethereum-compatible network.">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="guide/panel.css">
+    <script src="bookmarks.js"></script>
+    <script src="config.js"></script>
+    <script src="public-urls.js"></script>
+    <script src="downloads.js"></script>
+    <script src="guide/title.js"></script>
+    <script type="module" src="guide/panel.js"></script>
+</head>
+<body>
+    <div class="app-container">
+        <header class="main-header">
+            <a class="logo" href="index.html" aria-label="Vlix home">Vlix<span class="accent">.</span></a>
+            <div class="header-actions"></div>
+        </header>
+        <main class="donation">
+            <h1>Support Vlix<span class="accent">.</span></h1>
+            <p>If Vlix helped you find something worth watching, a donation helps cover hosting and development.</p>
+            <section class="donation-wallet" aria-labelledby="wallet-heading">
+                <img src="img/donation-wallet.png" alt="Scan this QR code with your wallet to use the address shown below" width="200" height="200">
+                <h2 id="wallet-heading">Donate with crypto</h2>
+                <p>In your wallet, choose an Ethereum-compatible network and send its native coin or an ERC-20 compatible token. The same address works on Ethereum, Base, Arbitrum, Polygon and other EVM networks.</p>
+                <code id="donation-address">0x05911BD68454505b72a269e2F06187464306D05c</code>
+                <button type="button" class="btn-glass" id="copy-address" hidden>Copy wallet address</button>
+                <span role="status" id="copy-status"></span>
+            </section>
+        </main>
+    </div>
+    <script>
+        const copy = document.getElementById('copy-address');
+        const address = document.getElementById('donation-address');
+        copy.hidden = false;
+        copy.addEventListener('click', async () => {
+            const status = document.getElementById('copy-status');
+            try {
+                await navigator.clipboard.writeText(address.textContent);
+                status.textContent = 'Address copied.';
+            } catch {
+                const range = document.createRange();
+                range.selectNodeContents(address);
+                const selection = window.getSelection();
+                selection.removeAllRanges();
+                selection.addRange(range);
+                status.textContent = 'Address selected. Use your device’s copy command.';
+            }
+        });
+    </script>
+</body>
+</html>

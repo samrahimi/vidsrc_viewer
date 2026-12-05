@@ -22,45 +22,7 @@ const detailsCache = new Map(); // "type:id" -> TMDB details, used for runtimes 
 
 // --- Catalog ---
 // Curated collections. Each one can be shown as a row and opened as a full grid at #/collection/<key>.
-const COLLECTIONS = {
-    'trending': { title: 'Trending This Week', path: '/trending/all/week' },
-    'top10-movies': { title: 'Top 10 Movies Today', path: '/trending/movie/day', type: 'movie', top10: true },
-    'top10-tv': { title: 'Top 10 Shows Today', path: '/trending/tv/day', type: 'tv', top10: true },
-    'trending-movies': { title: 'Trending Movies', path: '/trending/movie/week', type: 'movie' },
-    'trending-tv': { title: 'Trending Shows', path: '/trending/tv/week', type: 'tv' },
-    'popular-movies': { title: 'Popular Movies', path: '/movie/popular', type: 'movie' },
-    'popular-tv': { title: 'Popular TV Shows', path: '/tv/popular', type: 'tv' },
-    'now-playing': { title: 'New in Theaters', path: '/movie/now_playing', type: 'movie' },
-    'on-the-air': { title: 'New Episodes This Week', path: '/tv/on_the_air', type: 'tv' },
-    'top-rated-movies': { title: 'Critically Acclaimed Movies', path: '/movie/top_rated', type: 'movie' },
-    'top-rated-tv': { title: 'Critically Acclaimed TV', path: '/tv/top_rated', type: 'tv' }
-};
-
-// TMDB genre IDs differ between movies and TV, so each tab has its own list (in display order).
-const MOVIE_GENRES = [28, 35, 53, 878, 27, 18, 16, 10749, 80, 12, 14, 10751, 9648, 99, 36, 10752, 10402, 37];
-const TV_GENRES = [10759, 35, 80, 18, 10765, 9648, 16, 10764, 99, 10751, 10762, 10768, 37];
-
-// Rows for each browse page. Strings are collection keys; [type, genreId] pairs are genre rows.
-const PAGES = {
-    home: {
-        hero: { path: '/trending/all/week' },
-        rows: ['top10-movies', 'trending', 'popular-movies', 'popular-tv', 'top10-tv', 'now-playing', 'on-the-air',
-            ['movie', 28], ['tv', 35], 'top-rated-movies', ['movie', 27], ['tv', 80], ['movie', 878], ['tv', 10765],
-            'top-rated-tv', ['movie', 35], ['movie', 16], ['tv', 99]]
-    },
-    movies: {
-        hero: { path: '/trending/movie/day', type: 'movie' },
-        genres: { type: 'movie', ids: MOVIE_GENRES },
-        rows: ['top10-movies', 'popular-movies', 'now-playing', 'trending-movies', 'top-rated-movies',
-            ...MOVIE_GENRES.map(id => ['movie', id])]
-    },
-    tv: {
-        hero: { path: '/trending/tv/day', type: 'tv' },
-        genres: { type: 'tv', ids: TV_GENRES },
-        rows: ['top10-tv', 'popular-tv', 'on-the-air', 'trending-tv', 'top-rated-tv',
-            ...TV_GENRES.map(id => ['tv', id])]
-    }
-};
+COLLECTIONS.downloads.loadPage = VlixDownloads.page;
 
 // Sort options for genre grids
 const GENRE_SORTS = {
@@ -356,6 +318,12 @@ function navigate(hash, { replace = false } = {}) {
 
 function renderRoute() {
     const route = parseRoute();
+    const catalogView = viewRoot.querySelector('[data-feed]');
+    if (catalogView && !location.hash) {
+        Array.from(viewRoot.children).forEach(child => child.classList.toggle('hidden', child !== catalogView));
+        document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('active', a.dataset.nav === catalogView.dataset.feed));
+        return;
+    }
 
     // Remember where we were on the page we're leaving
     if (currentRouteKey) {
@@ -367,6 +335,7 @@ function renderRoute() {
 
     // Nav state
     const navName = ['home', 'movies', 'tv', 'list', 'history'].includes(route.name) ? route.name
+        : route.name === 'collection' && route.parts[1] === 'downloads' ? 'movies'
         : route.name === 'genre' ? (route.parts[1] === 'tv' ? 'tv' : 'movies') : null;
     document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('active', a.dataset.nav === navName));
 
@@ -495,7 +464,7 @@ function buildHero({ path, type }) {
                         </div>
                     </div>
                 `;
-                slide.querySelector('.hero-play').addEventListener('click', () => playContent(item.id, itemType));
+                slide.querySelector('.hero-play').addEventListener('click', () => playContent(item.id, itemType, undefined, undefined, title, year));
                 slide.querySelector('.hero-info').addEventListener('click', () => openDetails(itemType, item.id));
                 slide.querySelector('.hero-fav').addEventListener('click', () => toggleFavoriteItem(item, itemType));
                 slides.appendChild(slide);
@@ -558,7 +527,7 @@ function buildHero({ path, type }) {
 // --- Rows ---
 
 // A horizontally scrolling row. Content loads when the row scrolls near the viewport.
-function buildRow({ title, path, params = {}, type, viewAll, top10 = false, items = null }) {
+function buildRow({ title, path, params = {}, type, viewAll, top10 = false, items = null, loadPage }) {
     const row = document.createElement('section');
     row.className = 'media-row' + (top10 ? ' top10-row' : '');
     row.innerHTML = `
@@ -601,8 +570,8 @@ function buildRow({ title, path, params = {}, type, viewAll, top10 = false, item
     } else {
         lazyLoad(row, async () => {
             try {
-                const data = await tmdb(path, params);
-                fill(data.results || []);
+                const data = loadPage ? await loadPage(1) : await tmdb(path, params);
+                fill(loadPage ? data.results.slice(0, 20) : data.results || []);
             } catch (error) {
                 console.error(`Error loading row "${title}":`, error);
                 row.remove();
@@ -700,20 +669,33 @@ function safeExtractItemData(item, forcedType) {
 function createCard(item, { type, mixed = false, rank = null } = {}) {
     if (!item) return null;
     const data = safeExtractItemData(item, type);
-    if (!data || !data.posterUrl) return null;
+    if (!data || (!data.posterUrl && !item.folderUrl)) return null;
     if (data.type !== 'movie' && data.type !== 'tv') return null;
 
     const { id, title, year, rating, posterUrl, genresStr } = data;
     const itemType = data.type;
     const key = `${itemType}:${id}`;
 
+    // A folder without a verified movie ID still belongs in the Downloads feed.
+    if (!id && item.folderUrl) {
+        const link = document.createElement('a');
+        link.className = 'media-card download-only';
+        link.href = item.folderUrl;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.setAttribute('aria-label', `Open download folder for ${title} in a new tab`);
+        link.innerHTML = `<span class="poster-placeholder">${esc(title)} <small>${esc(year)}</small></span>`;
+        link.append(VlixDownloads.badge());
+        return link;
+    }
+
     const card = document.createElement('div');
     card.className = 'media-card';
     card.tabIndex = 0;
     card.setAttribute('role', 'button');
-    card.setAttribute('aria-label', title);
+    card.setAttribute('aria-label', item.folderUrl ? title + ', available to download' : title);
     card.innerHTML = `
-        <img src="${posterUrl}" alt="" class="card-poster" loading="lazy">
+        ${posterUrl ? `<img src="${posterUrl}" alt="" class="card-poster" loading="lazy">` : `<span class="poster-placeholder">${esc(title)}</span>`}
         ${mixed && itemType === 'tv' ? '<span class="type-badge">Series</span>' : ''}
         <div class="card-overlay">
             <div class="card-buttons">
@@ -730,13 +712,16 @@ function createCard(item, { type, mixed = false, rank = null } = {}) {
         </div>
     `;
 
+    if (item.folderUrl) card.append(VlixDownloads.badge());
+    else VlixDownloads.markTile(card, itemType, id);
+
     card.addEventListener('click', () => openDetails(itemType, id));
     card.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' && e.target === card) openDetails(itemType, id);
     });
     card.querySelector('.card-play').addEventListener('click', (e) => {
         e.stopPropagation();
-        playContent(id, itemType);
+        playContent(id, itemType, undefined, undefined, title, year);
     });
     card.querySelector('.card-fav').addEventListener('click', (e) => {
         e.stopPropagation();
@@ -850,7 +835,7 @@ function infiniteGrid(container, loadPage, { type, mixed = false, emptyText = 'N
             totalPages = Math.min(data.total_pages || 1, 500);
             grid.querySelectorAll('.loading-skeleton').forEach(s => s.remove());
             (data.results || []).forEach(item => {
-                const key = `${type || item.media_type}:${item.id}`;
+                const key = item.id ? `${type || item.media_type}:${item.id}` : item.folderUrl;
                 if (seen.has(key)) return;
                 seen.add(key);
                 const card = createCard(item, { type, mixed });
@@ -881,7 +866,7 @@ function renderCollectionView(view, key) {
     if (!c) return navigate('#/', { replace: true });
     view.innerHTML = gridHeader(c.title);
     wireBack(view);
-    infiniteGrid(view, page => tmdb(c.path, { page }), { type: c.type, mixed: !c.type });
+    infiniteGrid(view, c.loadPage || (page => tmdb(c.path, { page })), { type: c.type, mixed: !c.type });
 }
 
 function renderGenreView(view, type, id, sort) {
@@ -987,7 +972,10 @@ function refreshLocalViews() {
 
 // --- Details sheet ---
 
+let detailsVersion = 0;
 window.openDetails = async function (type, id) {
+    const version = ++detailsVersion;
+    VlixGuideTitle.set(null, null);
     const modalOverlay = document.getElementById('modal-overlay');
     const modalBody = document.getElementById('modal-body');
     const modalContent = modalOverlay.querySelector('.modal-content');
@@ -1010,6 +998,8 @@ window.openDetails = async function (type, id) {
 
     try {
         const data = await getDetails(type, id);
+        if (version !== detailsVersion) return;
+        VlixGuideTitle.set(type, data);
         const title = data.title || data.name;
         const year = (data.release_date || data.first_air_date || '').split('-')[0];
         const rating = data.vote_average ? data.vote_average.toFixed(1) : null;
@@ -1039,6 +1029,7 @@ window.openDetails = async function (type, id) {
                 : `<h2 class="details-title">${esc(title)}</h2>`}
                         <div class="details-buttons">
                             <button class="btn-primary details-play">${ICONS.play} ${playLabel}</button>
+                            <button class="btn-glass details-guide">Ask Vlix</button>
                             <button class="btn-glass details-fav" data-fav-key="${type}:${id}">${favIcon(id, type)} <span>${isFavorite(id, type) ? 'In My List' : 'My List'}</span></button>
                             ${trailer ? `<button class="btn-glass details-trailer">${ICONS.film} Trailer</button>` : ''}
                         </div>
@@ -1071,8 +1062,10 @@ window.openDetails = async function (type, id) {
             </div>
         `;
 
+        modalBody.querySelector('.details-guide').onclick = () => window.dispatchEvent(new Event('vlix-open-guide'));
+        VlixDownloads.addLink(modalBody.querySelector('.details-buttons'), type, id, 'btn-glass');
         modalBody.querySelector('.details-play').addEventListener('click', () =>
-            resume ? playContent(id, type, resume.season, resume.episode) : playContent(id, type));
+            playContent(id, type, resume?.season, resume?.episode, title, year));
         const episodesContainer = modalBody.querySelector('.details-episodes');
         if (episodesContainer) {
             Episodes.render(episodesContainer, {
@@ -1081,7 +1074,7 @@ window.openDetails = async function (type, id) {
                 season: resume.season,
                 current: resume.resumed ? resume : null,
                 currentLabel: 'Continue',
-                onSelect: (season, episode) => playContent(id, 'tv', season, episode)
+                onSelect: (season, episode) => playContent(id, 'tv', season, episode, title, year)
             });
         }
         modalBody.querySelector('.details-fav').addEventListener('click', () => toggleFavoriteItem(data, type));
@@ -1101,6 +1094,7 @@ window.openDetails = async function (type, id) {
             });
         }
     } catch (e) {
+        if (version !== detailsVersion) return;
         console.error('Error loading details', e);
         modalBody.innerHTML = '<p class="error" style="padding: 2rem;">Failed to load details.</p>';
     }
@@ -1112,6 +1106,8 @@ window.openInfoModal = function (id, type) {
 };
 
 function hideModal() {
+    detailsVersion++;
+    VlixGuideTitle.set(null, null);
     const modalOverlay = document.getElementById('modal-overlay');
     modalOverlay.classList.add('hidden');
     modalOverlay.querySelector('.modal-content').classList.remove('details-modal');
@@ -1140,7 +1136,8 @@ async function surpriseMe() {
     const route = parseRoute();
     const type = route.name === 'movies' ? 'movie'
         : route.name === 'tv' ? 'tv'
-            : route.name === 'genre' ? route.parts[1]
+            : route.name === 'collection' && route.parts[1] === 'downloads' ? 'movies'
+        : route.name === 'genre' ? route.parts[1]
                 : (Math.random() < 0.5 ? 'movie' : 'tv');
     const btn = document.getElementById('surprise-btn');
     btn.classList.add('spinning');
@@ -1161,20 +1158,18 @@ async function surpriseMe() {
 
 // Expose to global scope for inline onclicks
 // For series, season/episode default to where the user left off (stream.html falls back to the first episode)
-window.playContent = function (tmdbId, type, season, episode) {
-    let query = `tmdbId=${tmdbId}&type=${type}`;
+window.playContent = function (tmdbId, type, season, episode, title, year) {
     if (type === 'tv') {
         const progress = Episodes.getProgress(tmdbId);
         if (season === undefined && progress) {
             season = progress.season;
             episode = progress.episode;
         }
-        if (season !== undefined && episode) query += `&season=${season}&episode=${episode}`;
     }
     console.log(`Opening: ${getStreamUrl(tmdbId, type, season, episode)}`);
 
     // Watch history is recorded by stream.html once it has loaded the title's details
-    window.location.href = `stream.html?${query}`;
+    window.location.href = VlixUrls.player(type, tmdbId, title, year, season, episode);
 };
 
 // --- Favorites Logic ---
@@ -1400,20 +1395,7 @@ function showFAQ() {
 }
 
 function showSupport() {
-    const supportContent = `
-        <p style="margin-bottom: 15px;">We welcome donations to support development!</p>
-        <div style="text-align: center; margin: 20px 0;">
-            <!-- Placeholder for QR Code -->
-            <div style="width: 150px; height: 150px; background: white; margin: 0 auto; display: flex; align-items: center; justify-content: center; color: black;">
-                QR Code
-            </div>
-            <p style="margin-top: 10px; font-family: monospace; background: #222; padding: 10px; border-radius: 5px; word-break: break-all; user-select: text;">
-                0x0000000000000000000000000000000000000000
-            </p>
-            <p style="font-size: 0.9em; color: #888; margin-top: 5px;">Accepting ETH, ERC-20 tokens, and NFTs.</p>
-        </div>
-    `;
-    showModal('Support Our Work', supportContent, [{ label: 'Close', onclick: 'closeModal()', class: 'btn-secondary' }]);
+    window.location.href = 'donate.html';
 }
 
 function exportActivity() {

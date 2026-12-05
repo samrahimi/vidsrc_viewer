@@ -10,17 +10,13 @@ function library(key) {
     } catch { return []; }
 }
 
-export function viewerContext() {
+export function viewerContext(current = window.VlixGuideTitle.current) {
     function describe(item) {
         return {
             title: item.title || item.name, year: item.year, type: item.media_type || item.type,
             id: item.id, genres: item.genres?.map(g => typeof g === 'string' ? g : g.name)
         };
     }
-    const query = new URLSearchParams(location.search);
-    const current = document.querySelector('#video-player') ? {
-        type: query.get('type'), tmdbId: query.get('tmdbId'), title: document.querySelector('#media-title')?.textContent
-    } : undefined;
     return JSON.stringify({
         recentWatches: library('vidsrc_history').slice(0, 50).map(describe),
         favorites: library('vidsrc_favorites').sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0)).slice(0, 150).map(describe),

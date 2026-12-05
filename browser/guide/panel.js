@@ -1,4 +1,4 @@
-import { readTurns, send, onThreadChange, resume, compactLater } from './thread.js';
+import { readTurns, send, onThreadChange, resume, compactLater, complete } from './thread.js';
 
 const paths = {
     guide: '<path d="M12 2.5c.8 5.8 3.7 8.7 9.5 9.5-5.8.8-8.7 3.7-9.5 9.5-.8-5.8-3.7-8.7-9.5-9.5 5.8-.8 8.7-3.7 9.5-9.5Z"/><path d="m18.5 3.5 2 2m-1-3v4"/>',
@@ -36,6 +36,7 @@ panel.innerHTML = `
         <button class="guide-close" type="button" aria-label="Close guide">${icon('close')}</button>
     </header>
     <div class="guide-log" aria-label="Conversation" tabindex="0"></div>
+    <section class="guide-about" aria-label="Questions about this title" hidden></section>
     <form class="guide-composer">
         <label class="guide-input-label" for="guide-input">Message Vlix Guide</label>
         <div class="guide-input-box">
@@ -68,6 +69,58 @@ let autoScroll = true;
 let scrollGap = Number(read('scrollGap', sessionStorage)) || 0;
 input.value = read('draft', sessionStorage) || '';
 
+const about = panel.querySelector('.guide-about');
+let suggestionsRequest;
+let suggestionsTimer;
+let suggestedFor = '';
+function showQuestions(media, questions) {
+    about.replaceChildren(node('h3', '', 'Ask about ' + media.title));
+    for (const question of questions) {
+        const button = node('button', '', question);
+        button.type = 'button';
+        button.disabled = pending || sending;
+        button.onclick = () => ask(question);
+        about.append(button);
+    }
+}
+function updateQuestions(retry = false) {
+    const media = window.VlixGuideTitle.current;
+    const key = media ? media.type + ':' + media.id : '';
+    if (key === suggestedFor && !retry) return;
+    clearTimeout(suggestionsTimer);
+    suggestionsRequest?.abort();
+    suggestionsRequest = null;
+    suggestedFor = key;
+    about.hidden = !media;
+    panel.classList.toggle('has-title', !!media);
+    if (!media) { about.replaceChildren(); return; }
+
+    let recent = [];
+    try { recent = JSON.parse(read('questions', sessionStorage) || '[]'); } catch { /* Use fresh suggestions. */ }
+    recent = Array.isArray(recent) ? recent.filter(entry => entry && Array.isArray(entry.questions) &&
+        entry.questions.length && entry.questions.every(question => typeof question === 'string') &&
+        Date.now() - entry.time < 86400000) : [];
+    const hit = recent.find(entry => entry.key === key);
+    if (hit) { showQuestions(media, hit.questions); return; }
+    showQuestions(media, ['What inspired ' + media.title + '?', 'What else should I watch if I like ' + media.title + '?']);
+    const controller = new AbortController();
+    suggestionsRequest = controller;
+    suggestionsTimer = setTimeout(async () => {
+        try {
+            const {questions} = await complete({mode:'questions', type:media.type, id:media.id}, controller.signal);
+            if (controller.signal.aborted || !Array.isArray(questions) || !questions.length) return;
+            showQuestions(media, questions);
+            save('questions', JSON.stringify([{key, time:Date.now(), questions}, ...recent.filter(e => e.key !== key)].slice(0,24)), sessionStorage);
+        } catch {
+            // The local questions remain clickable during verification or provider outages.
+        } finally {
+            if (suggestionsRequest === controller) suggestionsRequest = null;
+        }
+    }, 250);
+}
+window.addEventListener('vlix-title-change', () => updateQuestions());
+window.addEventListener('vlix-open-guide', () => setOpen(true, true));
+
 function fitWidth() {
     const max = Math.min(640, Math.floor(window.innerWidth * 0.47));
     const value = Math.min(max, Math.max(320, width));
@@ -92,6 +145,7 @@ function setOpen(value, focus = false) {
     document.documentElement.classList.toggle('guide-open', value);
     if (!mobile.matches) save('open', value ? '1' : '0');
     if (value) {
+        if (window.VlixGuideTitle.current && !suggestionsRequest) updateQuestions(true);
         restoreScroll();
         resume().catch(report);
         compactLater();
@@ -151,6 +205,7 @@ grip.addEventListener('keydown', e => {
 });
 
 function syncComposer() {
+    about.querySelectorAll('button').forEach(button => { button.disabled = pending || sending; });
     submit.disabled = pending || sending || !input.value.trim();
     input.style.height = 'auto';
     input.style.height = Math.min(128, input.scrollHeight) + 'px';
@@ -211,7 +266,7 @@ window.addEventListener('vlix-bookmarks-changed', () => {
 function card(pick) {
     const tile = node('div', 'guide-result');
     const link = node('a', 'guide-card');
-    link.href = 'stream.html?' + new URLSearchParams({type: pick.type, tmdbId: String(pick.id)});
+    link.href = VlixUrls.player(pick.type, pick.id, pick.title, pick.year);
     link.setAttribute('aria-label', 'Watch ' + pick.title + ' (' + pick.year + ')');
     const poster = node('span', 'guide-poster');
     poster.innerHTML = icon('film');
@@ -224,6 +279,7 @@ function card(pick) {
         node('strong', '', pick.title), node('span', 'guide-reason', pick.reason));
     const play = node('span', 'guide-play'); play.innerHTML = icon('play');
     poster.append(play);
+    VlixDownloads.markTile(poster, pick.type, pick.id, link);
     link.append(poster, content);
     const bookmark = node('button', 'guide-bookmark');
     bookmark.type = 'button';
@@ -277,6 +333,7 @@ async function refresh() {
     if (wasPending && !pending) panel.querySelector('.guide-announcement').textContent = 'Reply ready.';
     syncComposer();
 }
+updateQuestions();
 layout();
 autoScroll = scrollGap < 48;
 onThreadChange(() => refresh().catch(report));

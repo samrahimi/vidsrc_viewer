@@ -55,6 +55,7 @@ export function readTurns(limit) {
 }
 
 export async function send(question, retryId) {
+    const media = window.VlixGuideTitle.current;
     const text = question.trim();
     if (!text || text.length > 4000) throw Error('Use between 1 and 4,000 characters.');
     await transaction('turns', 'readwrite', async tx => {
@@ -65,7 +66,7 @@ export async function send(question, retryId) {
             if (last?.id !== retryId || last.state !== 'error') throw Error('Send your question again to continue.');
             await result(store.put({...last, state: 'pending', error: ''}));
         } else {
-            await result(store.add({question: text, state: 'pending'}));
+            await result(store.add({question: text, media, state: 'pending'}));
         }
     });
     changed();
@@ -74,7 +75,8 @@ export async function send(question, retryId) {
 
 function messagesFor(turns) {
     return turns.flatMap(t => {
-        const messages = [{role: 'user', content: t.question}];
+        const subject = t.media ? 'Viewing ' + JSON.stringify(t.media) + '\n' : '';
+        const messages = [{role: 'user', content: subject + t.question}];
         if (t.answer) messages.push({role: 'assistant', content: [t.answer.text, ...t.answer.picks.map(
             p => p.title + ' (' + p.year + ', ' + p.type + ', TMDB ' + p.id + '): ' + p.reason
         )].filter(Boolean).join('\n')});
@@ -90,11 +92,11 @@ async function context() {
     });
 }
 
-async function complete(body) {
-    const token = await verificationToken();
+export async function complete(body, signal) {
+    const token = await verificationToken(signal);
     const res = await fetch('/api/guide', {
         method: 'POST', headers: {'Content-Type': 'application/json', 'X-Guide-Verification': token}, body: JSON.stringify(body),
-        signal: AbortSignal.timeout(125000)
+        signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(25000)]) : AbortSignal.timeout(125000)
     });
     let data;
     try { data = await res.json(); } catch { throw Error('The guide could not reach the Worker. Please try again.'); }
@@ -163,7 +165,7 @@ export async function resume() {
                 let update;
                 try {
                     const data = await complete({
-                        mode: 'reply', summary: memory.text, context: viewerContext(),
+                        mode: 'reply', summary: memory.text, context: viewerContext(turn.media),
                         messages: messagesFor(turns.filter(t => t.id <= turn.id))
                     });
                     const picks = await resolvePicks(data.picks);

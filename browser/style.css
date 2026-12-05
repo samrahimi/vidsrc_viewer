@@ -2286,3 +2286,83 @@ body.modal-open {
         margin: -17px 0 0 -17px;
     }
 }
+
+.download-badge {
+    position: absolute;
+    top: .45rem;
+    right: .45rem;
+    display: inline-grid;
+    place-items: center;
+    width: 1.7rem;
+    height: 1.7rem;
+    color: #fff;
+    background: rgba(19, 15, 24, .86);
+    border: 1px solid rgba(255, 255, 255, .28);
+    border-radius: 50%;
+}
+.download-badge svg { width: 62%; height: 62%; }
+.guide-poster .download-badge { top: 3px; right: 3px; width: 18px; height: 18px; }
+.download-link, .download-only { text-decoration: none; }
+.poster-placeholder {
+    display: grid;
+    align-content: center;
+    gap: .4rem;
+    height: 100%;
+    padding: 1rem;
+    color: var(--text-primary);
+    background: linear-gradient(150deg, #403044, #221d29);
+    font-weight: 600;
+    text-align: center;
+}
+
+.public-catalog { padding: 2rem clamp(1rem, 4vw, 4rem); }
+.public-catalog h1, .public-catalog h2 { margin: 1.5rem 0 1rem; }
+.public-catalog a, .main-footer a { color: inherit; }
+.public-catalog nav { display: flex; gap: .6rem; flex-wrap: wrap; }
+.public-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(135px, 42%), 1fr));
+    gap: 1.5rem 1rem;
+    list-style: none;
+    padding: 0;
+    margin: 1rem 0 2rem;
+}
+.public-grid a { position: relative; display: block; text-decoration: none; }
+.public-grid img { display: block; width: 100%; height: auto; aspect-ratio: 2/3; object-fit: cover; border-radius: 12px; margin-bottom: .5rem; }
+.public-grid small { color: var(--text-secondary); }
+
+.main-footer > a { display: inline-block; margin: .35rem .7rem; }
+.donation { width: min(100%, 36rem); margin: clamp(2rem, 8vh, 6rem) auto; padding: 0 1.25rem; }
+.donation h1 { font-size: clamp(2.5rem, 7vw, 4.5rem); letter-spacing: -.05em; line-height: 1.05; }
+.donation p { margin-top: .8rem; color: var(--text-secondary); line-height: 1.55; }
+.donation-wallet { margin-top: 1.6rem; padding: clamp(1rem, 4vw, 2rem); border: 1px solid #443b4c; border-radius: 20px; text-align: center; background: var(--bg-card); }
+.donation-wallet img { display: block; margin: 0 auto 1.4rem; max-width: 100%; height: auto; border-radius: 8px; }
+.donation-wallet code { display: block; margin: 1.25rem 0 .8rem; overflow-wrap: anywhere; user-select: all; }
+.donation-wallet [hidden] { display: none; }
+.donation-wallet [role="status"] { display: block; min-height: 1.3em; margin-top: .5rem; font-size: .9rem; color: var(--text-secondary); }
+
+.main-nav .donate-nav, .header-nav .donate-nav { color: #e8c8ef; }
+.header-nav .nav-right { display: flex; align-items: center; gap: .5rem; }
+#donation-reminder {
+    margin: auto;
+    padding: 0;
+    width: min(25rem, calc(100% - 2rem));
+    max-height: calc(100dvh - 2rem);
+    border: 1px solid #574459;
+    border-radius: 18px;
+    background: #201b22;
+    color: var(--text-primary);
+    box-shadow: 0 18px 70px #0009;
+}
+#donation-reminder::backdrop { background: rgb(8 6 10 / 72%); }
+#donation-reminder form { position: relative; padding: clamp(1.3rem, 5vw, 2rem); }
+.reminder-heart { color: #e6bdeb; }
+#donation-reminder h2 { margin: .6rem 0 .35rem; font-size: 1.8rem; line-height: 1.2; }
+#donation-reminder p { color: #d4cbd5; line-height: 1.5; }
+#donation-reminder button { font: inherit; color: inherit; cursor: pointer; }
+.reminder-close { position: absolute; top: .4rem; right: .4rem; width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; }
+#donation-reminder .reminder-close { font-size: 1.6rem; }
+.reminder-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-top: 1.4rem; }
+.reminder-actions > * { padding: .65rem 1rem; border: 1px solid #6a5c6d; border-radius: 999px; background: transparent; line-height: 1.4; }
+.reminder-actions a { border-color: transparent; background: #e8c8ef; color: #321d36; font-weight: 600; text-decoration: none; }
+#donation-reminder :is(button,a):focus-visible { outline: 2px solid #f0d4f6; outline-offset: 3px; }

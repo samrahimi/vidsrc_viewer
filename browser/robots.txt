@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /api/guide
+Disallow: /chat
+
+Sitemap: https://vlix.ai/sitemap.xml
